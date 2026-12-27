@@ -1,0 +1,28 @@
+name: Проверка загрузок TipaTerm
+on:
+  schedule:
+    - cron: '17 */4 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-downloads
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Подписи, страницы и обе загрузки
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Проверить эталон выпуска и обнаружение подмены
+        run: node --test monitor/test.mjs
+      - name: Сверить публичные файлы с эталоном
+        run: node monitor/check.mjs

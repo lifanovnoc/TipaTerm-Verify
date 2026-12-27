@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="Сверьте скачанный файл TipaTerm с контрольной суммой выпуска для Windows или Linux до первого запуска. Файл остаётся на устройстве.">
+  <title>Проверка загрузки · TipaTerm</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="page.css">
+  <script type="module" src="page.mjs"></script>
+</head>
+<body>
+  <header>
+    <div class="brand"><img src="icon.svg" width="32" height="32" alt="">TipaTerm</div>
+    <a class="source" href="https://github.com/lifanovnoc/TipaTerm-Verify">Код проверки <span aria-hidden="true">↗</span></a>
+  </header>
+  <main>
+    <section aria-labelledby="heading">
+      <div class="headline">
+        <h1 id="heading">Проверка загрузки</h1>
+        <span id="version" hidden></span>
+      </div>
+      <p class="lead">Перед запуском сверьте файл с выпуском TipaTerm. Файл останется на вашем устройстве.</p>
+      <div id="drop" data-state="loading">
+        <div class="art" aria-hidden="true">
+          <svg viewBox="0 0 56 56" width="56" height="56" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <g id="file-icon"><path d="M32 6H14a4 4 0 0 0-4 4v36a4 4 0 0 0 4 4h21M32 6v10a3 3 0 0 0 3 3h10v7M32 6l13 13M18 25h10M18 32h6"/>
+            <circle cx="37" cy="37" r="10"/><path d="m44 44 8 8"/></g>
+            <g id="ok-icon"><circle cx="28" cy="28" r="22"/><path d="m17 28 8 8 15-17"/></g>
+            <g id="warn-icon"><path d="M24 9a4.6 4.6 0 0 1 8 0l20 34a4.5 4.5 0 0 1-4 7H8a4.5 4.5 0 0 1-4-7zM28 21v12M28 40v1"/></g>
+          </svg>
+        </div>
+        <div role="status" aria-live="polite" aria-atomic="true">
+          <h2 id="message">Загружаем данные выпуска…</h2>
+          <p id="detail">Для проверки нужен браузер с поддержкой JavaScript и SHA-256.</p>
+          <p id="file-name" hidden></p>
+        </div>
+        <button type="button" id="choose" disabled>Выбрать файл</button>
+        <input id="file" type="file" hidden>
+      </div>
+      <noscript>Включите JavaScript или откройте контрольные суммы в репозитории по ссылке «Код проверки».</noscript>
+    </section>
+    <section id="checksums" aria-labelledby="sums-title" hidden>
+      <div class="line"><h2 id="sums-title">Контрольные суммы</h2><a id="raw" href="https://github.com/lifanovnoc/TipaTerm-Verify">SHA256SUMS.txt</a></div>
+      <div id="list"></div>
+      <p class="notice" role="status" id="copied"></p>
+    </section>
+    <details>
+      <summary>Как проверить файл при подозрении на подмену?</summary>
+      <p>Откройте эту страницу по сохранённой ссылке или через репозиторий <b>lifanovnoc/TipaTerm-Verify</b> на GitHub. Проверьте адрес <code>lifanovnoc.github.io/TipaTerm-Verify/</code> в браузере. Ссылка с подозрительного сайта может вести на копию страницы.</p>
+      <p>Выберите сам EXE или архив Linux целиком. Браузер сверит размер и SHA-256 с эталоном указанной версии. Совпадение подтверждает, что это тот же файл, который опубликован в выпуске. Это не антивирусная проверка.</p>
+      <p>Если данные расходятся, оставьте файл закрытым. Проверьте версию и посмотрите <a href="https://github.com/lifanovnoc/TipaTerm-Verify/actions/workflows/check.yml">последнюю проверку сайта</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <span>TipaTerm · Проверка файла</span>
+    <a href="https://github.com/lifanovnoc/TipaTerm-Verify/actions/workflows/check.yml">Проверки сайта <span aria-hidden="true">↗</span></a>
+  </footer>
+</body>
+</html>

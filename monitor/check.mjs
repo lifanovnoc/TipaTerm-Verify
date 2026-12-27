@@ -1,0 +1,90 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
+import { reference, sha } from './reference.mjs';
+
+const origin = 'https://tipaterm.ru/';
+const { current, packages, programs, metadata } = await reference();
+console.log('Проверены открытый корень, подписи и метаданные ' + current.version);
+
+async function fetchBounded(url, limit) {
+  const response = await fetch(url, {
+    redirect: 'error',
+    headers: { 'cache-control': 'no-cache', 'accept-encoding': 'identity' },
+    signal: AbortSignal.timeout(90000)
+  });
+  if (response.status !== 200 || !response.body) {
+    await response.body?.cancel();
+    throw Error('HTTP ' + response.status);
+  }
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of response.body) {
+    size += chunk.length;
+    if (size > limit) throw Error('Превышен размер файла');
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks, size);
+}
+
+async function check(url, expected) {
+  let data;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      data = await fetchBounded(url, expected.bytes ?? 2 * 1024 * 1024);
+      break;
+    } catch (error) {
+      if (attempt === 3 || error.message === 'Превышен размер файла') {
+        throw Error(url + ' — ' + error.message);
+      }
+      await new Promise(resolve => setTimeout(resolve, 3000 * attempt));
+    }
+  }
+  const hash = sha(data);
+  assert.equal(hash, expected.hash, 'Изменилось содержимое ' + url + ' (SHA-256 ' + hash + ')');
+  if (expected.bytes) assert.equal(data.length, expected.bytes, 'Изменился размер ' + url);
+  console.log('OK ' + url);
+  return data;
+}
+
+const fileTable = (await readFile(new URL('site.sha256', import.meta.url), 'utf8')).trim().split(/\r?\n/);
+const site = new Map(fileTable.map(line => {
+  const [hash, name] = line.split('  ');
+  assert.match(hash, /^[a-f0-9]{64}$/);
+  return [name, { hash }];
+}));
+const pages = ['index.html', 'windows.html', 'linux.html', 'updates.html', 'home.js', 'demo.js'];
+assert.deepEqual([...site.keys()], pages);
+
+for (const name of ['', ...pages]) {
+  const ref = site.get(name || 'index.html');
+  const data = await check(origin + name, ref);
+  if (!name) await check('https://www.tipaterm.ru/', ref);
+  if (name.endsWith('.js')) await check(origin + name + '?v=' + ref.hash.slice(0, 12), ref);
+  if (['index.html', 'windows.html', 'linux.html'].includes(name)) {
+    const required = name === 'index.html' ? packages : [packages[name === 'windows.html' ? 0 : 1]];
+    for (const pkg of required) {
+      const href = 'downloads/' + pkg.name + '?v=' + pkg.hash.slice(0, 12);
+      assert(data.includes('href="' + href + '"'), 'Ошибка ссылки ' + name + ' → ' + pkg.name);
+    }
+  }
+}
+
+for (const [name, ref] of metadata) await check(origin + 'updates/stable/' + name, ref);
+for (const [index, pkg] of packages.entries()) {
+  const url = origin + 'downloads/' + pkg.name;
+  await check(url, pkg);
+  const bytes = await check(url + '?v=' + pkg.hash.slice(0, 12), pkg);
+  if (index === 1) {
+    // Only inspect the previously pinned archive, never execute a download or write it to disk.
+    const expected = programs[1];
+    const tar = spawnSync('tar', ['-xOzf', '-', 'TipaTerm-linux-x86_64/TipaTerm'], {
+      input: bytes, maxBuffer: expected.bytes + 65536, timeout: 20000, windowsHide: true
+    });
+    assert.equal(tar.status, 0, 'Ошибка чтения проверенного архива Linux');
+    assert.equal(tar.stdout.length, expected.bytes);
+    assert.equal(sha(tar.stdout), expected.hash, 'Файл Linux отличается от подписанного');
+    console.log('OK Linux — программа из архива соответствует подписанному выпуску');
+  }
+}
+console.log('Проверка загрузок TipaTerm ' + current.version + ' завершена');

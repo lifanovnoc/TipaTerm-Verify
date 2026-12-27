@@ -1,0 +1,11 @@
+*.ttkeys
+*.key
+*.pem
+*.exe
+*.bin
+*.tar*
+*.zip
+*.log
+.env*
+node_modules/
+.DS_Store
