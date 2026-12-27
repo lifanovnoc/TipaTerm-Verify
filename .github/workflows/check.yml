@@ -17,12 +17,21 @@ jobs:
   verify:
     name: Подписи, страницы и обе загрузки
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Проверить эталон выпуска и обнаружение подмены
         run: node --test monitor/test.mjs
-      - name: Сверить публичные файлы с эталоном
-        run: node monitor/check.mjs
+      - name: Сверить страницы сайта, ссылки и скрипты
+        run: node monitor/check.mjs pages
+      - name: Сверить опубликованные подписи
+        if: ${{ !cancelled() }}
+        run: node monitor/check.mjs metadata
+      - name: Проверить EXE для Windows
+        if: ${{ !cancelled() }}
+        run: node monitor/check.mjs windows
+      - name: Проверить архив и программу для Linux
+        if: ${{ !cancelled() }}
+        run: node monitor/check.mjs linux

@@ -11,7 +11,7 @@ async function fetchBounded(url, limit) {
   const response = await fetch(url, {
     redirect: 'error',
     headers: { 'cache-control': 'no-cache', 'accept-encoding': 'identity' },
-    signal: AbortSignal.timeout(90000)
+    signal: AbortSignal.timeout(limit > 2 * 1024 * 1024 ? 150000 : 20000)
   });
   if (response.status !== 200 || !response.body) {
     await response.body?.cancel();
@@ -28,12 +28,14 @@ async function fetchBounded(url, limit) {
 }
 
 async function check(url, expected) {
+  const start = Date.now();
   let data;
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
       data = await fetchBounded(url, expected.bytes ?? 2 * 1024 * 1024);
       break;
     } catch (error) {
+      console.warn('Попытка ' + attempt + ' для ' + url + ' — ' + error.message);
       if (attempt === 3 || error.message === 'Превышен размер файла') {
         throw Error(url + ' — ' + error.message);
       }
@@ -43,7 +45,7 @@ async function check(url, expected) {
   const hash = sha(data);
   assert.equal(hash, expected.hash, 'Изменилось содержимое ' + url + ' (SHA-256 ' + hash + ')');
   if (expected.bytes) assert.equal(data.length, expected.bytes, 'Изменился размер ' + url);
-  console.log('OK ' + url);
+  console.log('OK ' + url + ' (' + ((Date.now() - start) / 1000).toFixed(1) + ' s)');
   return data;
 }
 
@@ -56,22 +58,30 @@ const site = new Map(fileTable.map(line => {
 const pages = ['index.html', 'windows.html', 'linux.html', 'updates.html', 'home.js', 'demo.js'];
 assert.deepEqual([...site.keys()], pages);
 
-for (const name of ['', ...pages]) {
-  const ref = site.get(name || 'index.html');
-  const data = await check(origin + name, ref);
-  if (!name) await check('https://www.tipaterm.ru/', ref);
-  if (name.endsWith('.js')) await check(origin + name + '?v=' + ref.hash.slice(0, 12), ref);
-  if (['index.html', 'windows.html', 'linux.html'].includes(name)) {
-    const required = name === 'index.html' ? packages : [packages[name === 'windows.html' ? 0 : 1]];
-    for (const pkg of required) {
-      const href = 'downloads/' + pkg.name + '?v=' + pkg.hash.slice(0, 12);
-      assert(data.includes('href="' + href + '"'), 'Ошибка ссылки ' + name + ' → ' + pkg.name);
+const stage = process.argv[2] || 'all';
+assert(['all', 'pages', 'metadata', 'windows', 'linux'].includes(stage));
+const selected = name => stage === 'all' || stage === name;
+
+if (selected('pages')) {
+  for (const name of ['', ...pages]) {
+    const ref = site.get(name || 'index.html');
+    const data = await check(origin + name, ref);
+    if (!name) await check('https://www.tipaterm.ru/', ref);
+    if (name.endsWith('.js')) await check(origin + name + '?v=' + ref.hash.slice(0, 12), ref);
+    if (['index.html', 'windows.html', 'linux.html'].includes(name)) {
+      const required = name === 'index.html' ? packages : [packages[name === 'windows.html' ? 0 : 1]];
+      for (const pkg of required) {
+        const href = 'downloads/' + pkg.name + '?v=' + pkg.hash.slice(0, 12);
+        assert(data.includes('href="' + href + '"'), 'Ошибка ссылки ' + name + ' → ' + pkg.name);
+      }
     }
   }
 }
-
-for (const [name, ref] of metadata) await check(origin + 'updates/stable/' + name, ref);
+if (selected('metadata')) {
+  for (const [name, ref] of metadata) await check(origin + 'updates/stable/' + name, ref);
+}
 for (const [index, pkg] of packages.entries()) {
+  if (!selected(index === 0 ? 'windows' : 'linux')) continue;
   const url = origin + 'downloads/' + pkg.name;
   await check(url, pkg);
   const bytes = await check(url + '?v=' + pkg.hash.slice(0, 12), pkg);
