@@ -55,7 +55,7 @@ const site = new Map(fileTable.map(line => {
   assert.match(hash, /^[a-f0-9]{64}$/);
   return [name, { hash }];
 }));
-const pages = ['index.html', 'windows.html', 'linux.html', 'updates.html', 'home.js', 'demo.js'];
+const pages = ['index.html', 'windows.html', 'linux.html', 'updates.html', 'home.js', 'demo.js', 'liquid.js', 'liquid.css', 'updates.css', 'home.css', 'demo.css', 'styles.css', 'fonts.css', 'guide-layout.css'];
 assert.deepEqual([...site.keys()], pages);
 
 const stage = process.argv[2] || 'all';
@@ -67,7 +67,7 @@ if (selected('pages')) {
     const ref = site.get(name || 'index.html');
     const data = await check(origin + name, ref);
     if (!name) await check('https://www.tipaterm.ru/', ref);
-    if (name.endsWith('.js')) await check(origin + name + '?v=' + ref.hash.slice(0, 12), ref);
+    if (name.endsWith('.js') || name.endsWith('.css')) await check(origin + name + '?v=' + ref.hash.slice(0, 12), ref);
     if (['index.html', 'windows.html', 'linux.html'].includes(name)) {
       const required = name === 'index.html' ? packages : [packages[name === 'windows.html' ? 0 : 1]];
       for (const pkg of required) {
